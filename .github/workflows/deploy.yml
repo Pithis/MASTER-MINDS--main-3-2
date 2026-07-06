@@ -42,15 +42,10 @@ jobs:
           username: ${{ secrets.SSH_USERNAME }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
-          source: "."
+          source: "app.js,index.html,logo.js,package.json,policies.md,README.md,styles.css,server"
           target: ${{ secrets.DEPLOY_PATH }}
           strip_components: 0
           overwrite: true
-          exclude: |
-            .git
-            .github
-            node_modules
-            server/database/*.db
 
       - name: Install and restart on server
         uses: appleboy/ssh-action@v1.0.3
