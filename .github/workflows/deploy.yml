@@ -35,6 +35,25 @@ jobs:
           node --check server/routes/users.js
           node --check server/routes/instore.js
 
+      - name: Validate deploy secrets
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          missing=0
+          for var in SSH_HOST SSH_USERNAME SSH_PRIVATE_KEY DEPLOY_PATH; do
+            if [ -z "${!var}" ]; then
+              echo "Missing required secret: $var"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Set the missing GitHub repository secrets before re-running the workflow."
+            exit 1
+          fi
+
       - name: Deploy application to server
         uses: appleboy/scp-action@v0.1.7
         with:
