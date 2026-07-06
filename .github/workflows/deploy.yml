@@ -1,0 +1,71 @@
+name: Deploy MasterMinds Sportz
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Syntax check server files
+        run: |
+          node --check server/server.js
+          node --check server/db.js
+          node --check server/middleware/auth.js
+          node --check server/routes/auth.js
+          node --check server/routes/products.js
+          node --check server/routes/orders.js
+          node --check server/routes/quotations.js
+          node --check server/routes/users.js
+          node --check server/routes/instore.js
+
+      - name: Deploy application to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          source: "."
+          target: ${{ secrets.DEPLOY_PATH }}
+          strip_components: 0
+          overwrite: true
+          exclude: |
+            .git
+            .github
+            node_modules
+            server/database/*.db
+
+      - name: Install and restart on server
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          script: |
+            cd "${{ secrets.DEPLOY_PATH }}"
+            npm install --omit=dev
+            if command -v pm2 >/dev/null 2>&1; then
+              pm2 restart mastermindz-sportz || pm2 start server/server.js --name mastermindz-sportz
+              pm2 save
+            else
+              pkill -f "server/server.js" || true
+              nohup node server/server.js > mastermindz.log 2>&1 &
+            fi
